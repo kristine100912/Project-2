@@ -1,0 +1,15 @@
+---
+title: "Kristine Berechet"
+image: "tobi.jpg"
+links:
+  - label: LinkedIn
+    url: "https://linkedin.com/"
+  - label: Twitter
+    url: "https://twitter.com/"
+  - label: GitHub
+    url: "https://github.com/kristine100912"
+output:
+  postcards::jolla
+---
+
+ I am a student specialized in Politics and Sociology with Applied Quantitative Methods. I am currently learning more about data analysis and coding.

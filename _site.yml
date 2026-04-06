@@ -1,0 +1,14 @@
+name: "."
+title: "Kristine"
+description: |
+  mfeo
+output_dir: "docs"
+navbar:
+  right:
+    - text: "Home"
+      href: index.html
+    - text: "Posts"
+      href: about.html
+    - text: "About"              
+      href: tobi.html   
+output: distill::distill_article

@@ -1,0 +1,137 @@
+---
+title: "Electoral participation and inequality in the UK"
+description: |
+  I am exploring electoral participation and inequality in the UK. Using official UK
+  elections data, I cleaned and aggregated constituency-level information, and looked
+  at how constituency size and turnout patterns vary across England, Scotland, Wales,
+  and Northern Ireland.
+author:
+  - name: Kristine
+date: 2026-03-23
+output:
+  distill::distill_article:
+    self_contained: false
+---
+R Setup
+```{r setup2, include=FALSE}
+knitr::opts_chunk$set(
+  echo       = TRUE,
+  warning    = FALSE,
+  message    = FALSE,
+  fig.width  = 8,
+  fig.height = 5
+)
+```
+```{r libraries}
+library(tidyverse)
+library(ggplot2)
+library(patchwork)
+```
+Loading the data
+
+The data comes directly from the UK Parliament's official election results.
+
+```{r load-data}
+uk_csv <- "https://electionresults.parliament.uk/general-elections/6/candidacies.csv"
+uk_raw <- readr::read_csv(uk_csv, show_col_types = FALSE)
+
+names(uk_raw) <- names(uk_raw) %>%
+  tolower() %>%
+  str_replace_all("\\s+", "_")
+```
+
+I keep only rows from the main general election (excluding by-elections), select the four columns needed, then aggregate to one row per constituency, summing valid votes and taking the maximum electorate figure reported for that seat.
+
+```{r clean-data}
+# Keep only rows from the main election (exclude by-elections)
+uk1 <- uk_raw %>%
+  filter(!`election_is_by-election`)
+
+# Keep only relevant variables and rename columns
+uk2 <- uk1 %>%
+  select(
+    constituency = constituency_name,
+    country      = country_name,
+    valid_votes  = candidate_vote_count,
+    electorate   = electorate
+  )
+
+# Group by constituency and country
+uk3 <- uk2 %>%
+  group_by(country, constituency) %>%
+  summarise(
+    valid_votes = sum(valid_votes, na.rm = TRUE),
+    electorate  = max(electorate,  na.rm = TRUE),
+    .groups = "drop"
+  )
+
+# Calculate turnout as a percentage of registered voters
+uk <- uk3 %>%
+  mutate(turnout_registered = 100 * valid_votes / electorate) %>%
+  filter(is.finite(turnout_registered), electorate > 0)
+
+glimpse(uk)
+```
+
+The first part of the code shows how I cleaned the raw election data into a constituency-level dataset, keeping only the main election and creating a measure of turnout as valid votes divided by electorate. Grouping by country and constituency enables direct comparison across the four nations of the UK.
+
+Summary Statisics
+
+Before visualising, I look at the five smallest and five largest constituencies by valid votes, then calculate the ratio between them to understand the scale of inequality.
+
+```{r summary-stats}
+# Five smallest constituencies by valid votes
+smallest <- uk %>%
+  arrange(valid_votes) %>%
+  slice_head(n = 5) %>%
+  select(constituency, country, valid_votes, turnout_registered)
+smallest
+
+# Five largest constituencies by valid votes
+largest <- uk %>%
+  arrange(desc(valid_votes)) %>%
+  slice_head(n = 5) %>%
+  select(constituency, country, valid_votes, turnout_registered)
+largest
+
+# Ratio and spread
+biggest_value  <- max(uk$valid_votes, na.rm = TRUE)
+smallest_value <- min(uk$valid_votes, na.rm = TRUE)
+ratio          <- biggest_value / smallest_value
+ratio
+
+max(uk$valid_votes, na.rm = TRUE) - min(uk$valid_votes, na.rm = TRUE)
+var(uk$valid_votes, na.rm = TRUE)
+```
+Key finding
+
+The largest constituency cast over three times as many valid votes as the smallest. This ratio is a direct measure of electoral inequality, a vote in a small Scottish constituency carries substantially more weight in determining the outcome than one in a large English urban seat.
+
+```{r plot-constituency-size}
+overall_mean <- mean(uk$valid_votes)
+
+ggplot(uk, aes(x = valid_votes, colour = country)) +
+  geom_freqpoly(bins = 30, linewidth = 1) +
+  geom_vline(
+    xintercept = overall_mean,
+    color      = "red",
+    linetype   = "dashed",
+    linewidth  = 1
+  ) +
+  labs(
+    title = "Constituency Size by Country",
+    x     = "Valid Votes",
+    y     = "Count"
+  ) +
+  theme_minimal()
+```
+Interpretation 
+
+The visualisation highlights how valid votes are not evenly distributed across constituencies. England's distribution is broad and right-skewed, with many seats clustering around the mean but a long tail of very large urban constituencies. Scotland's distribution sits noticeably further left, reflecting smaller electorates in many Highland and Island seats.
+
+This pattern is relevant because turnout levels shape whose preferences are most represented in election outcomes. When a constituency has fewer voters, each individual vote carries more weight in determining who wins the seat. Unequal constituency sizes can therefore reinforce political inequality by giving some voters structurally greater influence than others.
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+```
+
